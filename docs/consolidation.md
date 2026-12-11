@@ -9,7 +9,7 @@ The target is one canonical generic investigation architecture. The original Nov
 - RaoufChaimaa's full-year simulator: `chaimaa-full-year` at `2c16339bfb6b8f5ab72ce555526e89abf905a768`.
 - Metric specification: `plan/jacob` at `365610a0bb23c9aa69e60c054be8063ed3bbfd22`.
 
-The connector cannot create tags or delete branches. The guarded `python -m scripts.archive_branches` utility prints the exact archive tags and deletions; use `--apply` only after the consolidation is merged, reviewed and tested. It verifies remote tags and uses exact branch leases before atomic deletion. Keep refs until this succeeds. Do not merge the independent agent or simulator.
+A scoped GitHub Actions publication job runs only after successful verification on main and while the consolidation branch exists. It commits real screenshots, then archives and removes the audited branches. The guarded `python -m scripts.archive_branches` utility prints the exact archive tags and deletions; use `--apply` only after the consolidation is merged, reviewed and tested. It verifies remote tags and uses exact branch leases before atomic deletion. Keep refs until this succeeds. Do not merge the independent agent or simulator.
 
 ## Release gate
 

@@ -47,6 +47,26 @@ def main():
              "feature/agent-v2","feature/agent-v3","feature/agent-v4","feature/devin-led-investigation",
              "jacob/v1","plan/jacob","consolidation/generic-sentinel"}
     selected = {ref:sha for ref,sha in refs.items() if ref.removeprefix("refs/heads/") in known}
+    audited = {
+        "UI/Agent": "ab63bf71c9d4810f345b076775224c68cfd7bca6",
+        "chaimaa": "438f94288d15a794838ad0224179ab7ac03c6ca5",
+        "chaimaa-full-year": "2c16339bfb6b8f5ab72ce555526e89abf905a768",
+        "demo/rehearsal": "30495d3ebf99256489890b673ba6f75c886c5df2",
+        "feature/agent-v1": "da4db7d377e2932bd19f405af65d69df23828209",
+        "feature/agent-v2": "88e46b464fcf7738a956f12e2175de289a0970f4",
+        "feature/agent-v3": "e9e9399f87ac20d690016eb1b720b59790052015",
+        "feature/agent-v4": "0becb9460d039b54ed8e757dc8beb7fde9622593",
+        "feature/devin-led-investigation": "e1c0ae51849bd9940452a8556b57f068db304089",
+        "jacob/v1": "66c414f29a283699e87ce3df8bf11b22b34160db",
+        "plan/jacob": "365610a0bb23c9aa69e60c054be8063ed3bbfd22",
+    }
+    existing_tags = remote_refs("refs/tags/archive/*")
+    for name, expected in audited.items():
+        ref = "refs/heads/" + name
+        if ref in refs and refs[ref] != expected:
+            raise SystemExit(f"Historical branch moved since audit: {name}")
+        if ref not in refs and existing_tags.get("refs/tags/archive/" + name) != expected:
+            raise SystemExit(f"Branch missing without verified archive: {name}")
     for ref, sha in selected.items():
         if ref.endswith("/consolidation/generic-sentinel"):
             git("merge-base","--is-ancestor",sha,main_sha)

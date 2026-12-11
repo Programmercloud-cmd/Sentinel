@@ -41,3 +41,50 @@ jobs:
           path: .runtime/screenshots/
           if-no-files-found: error
           include-hidden-files: true
+
+  publish-consolidation:
+    # One-time repository maintenance requested by the owner. Never run on PRs.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Check that the verified consolidation is still current
+        id: gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$(git ls-remote --heads origin refs/heads/consolidation/generic-sentinel)" ]]; then
+            echo "Consolidation branch no longer exists; publication is already complete or must be handled manually."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor e7e940f8e152d13b7af814844f4955966cd320c7 HEAD
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.gate.outputs.publish == 'true'
+        with:
+          name: sentinel-verification
+          path: .runtime/publication/
+      - name: Commit only the verified screenshots and README links
+        if: steps.gate.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m scripts.publish_screenshots .runtime/publication
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md docs/images/screenshots
+          if ! git diff --cached --quiet; then
+            git commit -m "docs: publish verified Sentinel application screenshots"
+            git push origin HEAD:refs/heads/main
+          fi
+      - name: Preserve exact branch tips in archive tags and remove redundant branches
+        if: steps.gate.outputs.publish == 'true'
+        run: python3 -m scripts.archive_branches --apply
