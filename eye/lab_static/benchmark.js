@@ -225,7 +225,7 @@ async function refresh() {
     resultKey = key;
     byId("benchmark-results").hidden = false;
     byId("benchmark-run-meta").textContent = [`Suite v${run.version}`, `seed ${run.seed}`, model(run),
-      `Devin review (${run.models.devin_mode})`, run.review && `rubric v${run.review.rubric_version ?? 1}`,
+      run.models.reviewer === "not run" ? "Independent review not run" : `Devin review (${run.models.devin_mode})`, run.review && `rubric v${run.review.rubric_version ?? 1}`,
       label(run.status), run.error].filter(Boolean).join(" · ");
     const open = [...document.querySelectorAll("#benchmark-results details[open]")].map((panel) => panel.id);
     renderMethodology(run);

@@ -13,6 +13,6 @@ The connector cannot create tags or delete branches. The guarded `python -m scri
 
 ## Release gate
 
-Before merging this consolidation: run the focused unit tests, exercise both Lab businesses and custom benchmarks, verify provider calls and statistical fallback, and capture real screenshots of the final UI. The active runtime selects the generic policy only. The old marketplace investigation functions, specialized grouping modules and dependent historical regression commands have been removed from the consolidation branch; simulator-side marketplace metrics and experiment readouts remain.
+Before merging this consolidation: run the focused unit tests and PostgreSQL/browser smoke verification. Independently validate live provider quality when credentials are available. The CI smoke tests use a deterministic test provider. The active runtime selects the generic policy only. The old marketplace investigation functions, specialized grouping modules and dependent historical regression commands have been removed from the consolidation branch; simulator-side marketplace metrics and experiment readouts remain.
 
 Historical reports and recordings are evidence of the original project, not verification of the new changes.

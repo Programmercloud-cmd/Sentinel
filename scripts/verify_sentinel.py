@@ -6,7 +6,6 @@ No fabricated API responses or screenshots are used. Cloud-provider quality is n
 """
 import argparse
 import json
-import os
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -129,6 +128,20 @@ def main():
                           path=f"/?incident={focus['id']}", selector=".incident-card")
                 finally:
                     server.cleanup()
+        # Display the measured smoke run in the actual benchmark UI, with no AI score.
+        with TemporaryDirectory(prefix="sentinel-benchmark-screen-") as directory:
+            started = datetime.now(timezone.utc).isoformat()
+            identifier = uuid4().hex
+            run = {"id":identifier,"sha":sha,"version":"2","seed":42,
+                   "models":{"eye_provider":"deterministic-test","eye_model":None,"reviewer":"not run","devin_mode":"not configured"},
+                   "description":"CI verification: measured cases, deterministic test provider, not independently scored",
+                   "business":"marketplace and support","investigation_policy":"generic",
+                   "started_at":started,"finished_at":started,"status":"unscored",
+                   "case_count":len(results),"cases":results}
+            with patch.object(benchmark, "RESULTS", Path(directory)):
+                benchmark.write_run(Path(directory)/(identifier+".json"), run)
+                serve(make_lab_app(),18105,page,args.output/"benchmark-dashboard.png",
+                      path=f"/benchmark?run={identifier}",selector="#benchmark-results")
         browser.close()
     # Save the real smoke-run results, separate from normal scored runs.
     (args.output/"verification.json").write_text(json.dumps({"sha":sha,"provider":"deterministic-test","cases":results},default=str,indent=2))

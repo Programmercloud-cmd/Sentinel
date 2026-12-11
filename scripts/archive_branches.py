@@ -47,6 +47,9 @@ def main():
              "feature/agent-v2","feature/agent-v3","feature/agent-v4","feature/devin-led-investigation",
              "jacob/v1","plan/jacob","consolidation/generic-sentinel"}
     selected = {ref:sha for ref,sha in refs.items() if ref.removeprefix("refs/heads/") in known}
+    for ref, sha in selected.items():
+        if ref.endswith("/consolidation/generic-sentinel"):
+            git("merge-base","--is-ancestor",sha,main_sha)
     tags = {"refs/tags/archive/hackathon-main": ORIGINAL}
     tags.update({f"refs/tags/archive/{ref.removeprefix('refs/heads/')}":sha for ref,sha in selected.items()})
     current = remote_refs("refs/tags/archive/*")
