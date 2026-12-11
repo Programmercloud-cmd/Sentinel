@@ -97,52 +97,60 @@ def main():
     model = GraphReasoner("deterministic-test", reason)
     results = []
     sha = subprocess.check_output(["git","rev-parse","HEAD"], text=True).strip()
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True)
-        page = browser.new_page(viewport={"width":1600,"height":1000}, device_scale_factor=1)
-        for index, plan in enumerate(plans()):
-            print(f"Running {plan.name}", flush=True)
-            with TemporaryDirectory(prefix="sentinel-verify-") as directory:
-                server = get_server(Path(directory)/"data")
-                try:
-                    dsn = server.get_uri()
-                    runner.seed_template(dsn,42,plan.business)
-                    with patch("eye.benchmark_runner.configured_model", return_value=model):
-                        result = runner.run_case(dsn,42,plan.case(),plan.business)
-                    result["id"] = f"{plan.business}-{index}"
-                    results.append(result)
-                    if plan.benign:
-                        assert result["false_incidents"] == 0, "Healthy support surge raised an incident"
-                        continue
-                    target = "payment_success_rate" if plan.business == "marketplace" else "support_ticket_resolution_rate"
-                    reports = [r for r in result["reports"] if r["report"].get("investigation_method") == "agent_graph"]
-                    with connect(dsn) as db:
-                        incidents = db.execute("select * from incidents where metric_id=%s order by id",(target,)).fetchall()
-                    assert incidents, f"No {target} incident"
-                    assert reports, "No validated agent evidence report"
-                    assert result["pending_reports"] == 0, "Pending reports remain"
-                    focus = next((i for i in incidents if i["report"].get("investigation_method")=="agent_graph"),None)
-                    assert focus, "Target incident did not finish its investigation"
-                    assert focus["recovered_at"] is not None, "Target incident did not recover"
-                    serve(make_app(dsn,model), 18100+index, page, args.output/f"{plan.business}-dashboard.png",
-                          path=f"/?incident={focus['id']}", selector=".incident-card")
-                finally:
-                    server.cleanup()
-        # Display the measured smoke run in the actual benchmark UI, with no AI score.
-        with TemporaryDirectory(prefix="sentinel-benchmark-screen-") as directory:
-            started = datetime.now(timezone.utc).isoformat()
-            identifier = uuid4().hex
-            run = {"id":identifier,"sha":sha,"version":"2","seed":42,
-                   "models":{"eye_provider":"deterministic-test","eye_model":None,"reviewer":"not run","devin_mode":"not configured"},
-                   "description":"CI verification: measured cases, deterministic test provider, not independently scored",
-                   "business":"marketplace and support","investigation_policy":"generic",
-                   "started_at":started,"finished_at":started,"status":"unscored",
-                   "case_count":len(results),"cases":results}
-            with patch.object(benchmark, "RESULTS", Path(directory)):
-                benchmark.write_run(Path(directory)/(identifier+".json"), run)
-                serve(make_lab_app(),18105,page,args.output/"benchmark-dashboard.png",
+    for index, plan in enumerate(plans()):
+        print(f"Running {plan.name}", flush=True)
+        with TemporaryDirectory(prefix="sentinel-verify-") as directory:
+            server = get_server(Path(directory)/"data")
+            try:
+                # The synchronous MCP broker owns its asyncio.run() calls. Do not
+                # enter Playwright's event loop until the database replay finishes.
+                dsn = server.get_uri()
+                runner.seed_template(dsn,42,plan.business)
+                with patch("eye.benchmark_runner.configured_model", return_value=model):
+                    result = runner.run_case(dsn,42,plan.case(),plan.business)
+                result["id"] = f"{plan.business}-{index}"
+                results.append(result)
+                if plan.benign:
+                    assert result["false_incidents"] == 0, "Healthy support surge raised an incident"
+                    continue
+                target = "payment_success_rate" if plan.business == "marketplace" else "support_ticket_resolution_rate"
+                reports = [r for r in result["reports"] if r["report"].get("investigation_method") == "agent_graph"]
+                with connect(dsn) as db:
+                    incidents = db.execute("select * from incidents where metric_id=%s order by id",(target,)).fetchall()
+                assert incidents, f"No {target} incident"
+                assert reports, "No validated agent evidence report"
+                assert result["pending_reports"] == 0, "Pending reports remain"
+                focus = next((i for i in incidents if i["report"].get("investigation_method")=="agent_graph"),None)
+                assert focus, "Target incident did not finish its investigation"
+                assert focus["recovered_at"] is not None, "Target incident did not recover"
+                app = make_app(dsn, model)
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch(headless=True)
+                    page = browser.new_page(viewport={"width":1600,"height":1000}, device_scale_factor=1)
+                    serve(app,18100+index,page,args.output/f"{plan.business}-dashboard.png",
+                          path=f"/?incident={focus['id']}",selector=".incident-card")
+                    browser.close()
+            finally:
+                server.cleanup()
+    # Display the measured smoke run in the actual benchmark UI, with no AI score.
+    with TemporaryDirectory(prefix="sentinel-benchmark-screen-") as directory:
+        started = datetime.now(timezone.utc).isoformat()
+        identifier = uuid4().hex
+        run = {"id":identifier,"sha":sha,"version":"2","seed":42,
+               "models":{"eye_provider":"deterministic-test","eye_model":None,"reviewer":"not run","devin_mode":"not configured"},
+               "description":"CI verification: measured cases, deterministic test provider, not independently scored",
+               "business":"marketplace and support","investigation_policy":"generic",
+               "started_at":started,"finished_at":started,"status":"unscored",
+               "case_count":len(results),"cases":results}
+        with patch.object(benchmark, "RESULTS", Path(directory)):
+            benchmark.write_run(Path(directory)/(identifier+".json"), run)
+            app = make_lab_app()
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(headless=True)
+                page = browser.new_page(viewport={"width":1600,"height":1000}, device_scale_factor=1)
+                serve(app,18105,page,args.output/"benchmark-dashboard.png",
                       path=f"/benchmark?run={identifier}",selector="#benchmark-results")
-        browser.close()
+                browser.close()
     # Save the real smoke-run results, separate from normal scored runs.
     (args.output/"verification.json").write_text(json.dumps({"sha":sha,"provider":"deterministic-test","cases":results},default=str,indent=2))
     print("Both business regressions, recovery and benign support surge verified.",flush=True)
