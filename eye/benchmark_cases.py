@@ -2,7 +2,7 @@
 
 from eye.scenario import Scenario
 
-SUITE_VERSION = "1"
+SUITE_VERSION = "2"
 CASE_HOURS = 4  # One scored hour and three hours of ordinary recovery traffic.
 SEGMENT = {"country": "DE", "platform": "mobile"}
 GATEWAY = {**SEGMENT, "provider": "Stripe"}

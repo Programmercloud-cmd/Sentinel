@@ -105,7 +105,7 @@ function renderMethodology(run) {
   if (run.custom_plan) values.push(["Validated plan", JSON.stringify(run.custom_plan)]);
   if (settings) {
     values.push(
-      ["Replay", `Each case starts from the same seeded baseline, with ${settings.effect_hours} hour of case traffic and ${settings.follow_up_hours} hours of normal follow-up.`],
+      ["Replay", `Each case starts from a seeded baseline for its business, with ${settings.effect_hours} hour of case traffic and ${settings.follow_up_hours} hours of normal follow-up.`],
       ["Detection", `Time from case start to the first alert. Eye checks a trailing ${settings.window_minutes}-minute window every ${settings.evaluation_minutes} virtual minutes after a ${settings.grace_minutes}-minute ingestion grace period.`],
       ["Recovery", `Time from fault end until the last incident recovers. Each incident needs ${settings.recovery_evaluations} consecutive healthy evaluations.`],
       ["Benign cases", "False incidents count every incident opened during normal traffic or the traffic surge."],

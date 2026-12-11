@@ -1,0 +1,18 @@
+# Consolidation and history
+
+The target is one canonical generic investigation architecture. The original November 22 hackathon snapshot is commit `a682b0839d5b566a07a09a8526afdc9ca4b8e1cb`. The first generic implementation is `1923625732583a82fdbb498912ab9aa450baf812`.
+
+## Historical references
+
+- Original marketplace pipeline: `jacob/v1` at `66c414f29a283699e87ce3df8bf11b22b34160db`.
+- Wang Yijun's final agent: `UI/Agent` at `ab63bf71c9d4810f345b076775224c68cfd7bca6`.
+- RaoufChaimaa's full-year simulator: `chaimaa-full-year` at `2c16339bfb6b8f5ab72ce555526e89abf905a768`.
+- Metric specification: `plan/jacob` at `365610a0bb23c9aa69e60c054be8063ed3bbfd22`.
+
+The connector cannot create tags or delete branches. Keep these refs until archival tags have been created and verified. Do not merge the independent agent or simulator.
+
+## Release gate
+
+Before merging this consolidation: run the focused unit tests, exercise both Lab businesses and custom benchmarks, verify provider calls and statistical fallback, migrate or retire old marketplace-specific checks, remove unused legacy implementation code after checking its dependencies, and capture real screenshots of the final UI. The active runtime now selects the generic policy only; dormant legacy modules remain until that migration is verified.
+
+Historical reports and recordings are evidence of the original project, not verification of the new changes.

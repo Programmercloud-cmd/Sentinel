@@ -48,7 +48,6 @@ def make_app(dsn, model=None):
         worker = Thread(target=runtime.watch, args=(dsn, stop, model), daemon=True)
         worker.start()
         Thread(target=investigation.watch_reports, args=(dsn, stop, model), daemon=True).start()
-        Thread(target=investigation.watch_branches, args=(dsn, stop), daemon=True).start()
         try:
             async with mcp.session_manager.run():
                 yield
