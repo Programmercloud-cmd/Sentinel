@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 def ask(model, role, system, prompt):
     if isinstance(model, DevinReasoner):
         return model.reason(role, system, prompt)
+    if isinstance(model, GraphReasoner):
+        return model(system, prompt), {"reasoning_provider": model.provider}
     return (model(system, prompt) if model else {}), {}
 
 

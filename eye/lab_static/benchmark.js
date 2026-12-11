@@ -5,7 +5,7 @@ const sortButtons = [...byId("benchmark-scoreboard").querySelectorAll("button[da
 const sortText = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 const label = (value) => value.replaceAll("_", " ");
 const minutes = (value) => value == null ? "—" : `${value} min`;
-const scope = (values) => Object.entries(values || {}).map(([key, value]) => `${label(key)} ${value}`).join(" · ") || "Marketplace";
+const scope = (values) => Object.entries(values || {}).map(([key, value]) => `${label(key)} ${value}`).join(" · ") || "Whole business";
 let resultKey = "";
 let starting = false;
 let scoreboardRuns = [];

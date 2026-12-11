@@ -114,11 +114,11 @@ def case_result(dsn, identifier, name, benign):
                from anomalies a order by a.observed_at, a.id limit 1""",
         ).fetchone()
         all_incidents = db.execute(
-            """select i.id, i.metric_id, i.scope, i.report->'break'->>'label' as step,
+            """select i.id, i.metric_id, i.scope, coalesce(i.report->'break'->>'label', i.metric_id) as step,
                       g.recovery_observed_at as recovered_at, g.group_id, g.linked_incident_ids
                from incidents i join incident_groups g on g.id=i.id order by i.id""",
         ).fetchall()
-        grouping_history = db.execute("select payload from evidence where kind='incident grouping' order by id").fetchall()
+        grouping_history = db.execute("select payload from evidence where kind in ('related anomaly', 'ongoing anomaly') and payload ? 'grouping_evidence' order by id").fetchall()
         reports = db.execute("select * from report_snapshots order by incident_id, phase desc").fetchall()
         pending = db.execute("select count(*) as value from pending_reports").fetchone()["value"]
     incidents = [row for row in all_incidents if row["id"] == row["group_id"]]

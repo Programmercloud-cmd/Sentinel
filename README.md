@@ -96,6 +96,8 @@ python -m unittest discover -s tests -p test_devin_investigation.py
 
 The old marketplace-specific investigation checks are available from the historical snapshot. Do not treat historical benchmark results as verified results for the consolidated engine.
 
+For the PostgreSQL and browser smoke test, install Playwright, run `python -m playwright install chromium`, then run `EYE_MODEL=local python -m scripts.verify_sentinel`. This captures actual dashboard screenshots and stores measured results under `.runtime/screenshots/`. It uses a deterministic test provider, not a live AI service.
+
 ## Contributors and history
 
 The hackathon produced multiple independent implementations. The canonical Sentinel runtime follows Programmercloud-cmd's late-hackathon generic Eye investigation architecture. Wang Yijun's independent agent and RaoufChaimaa's Shoply simulator are preserved in Git history, not incorporated into the canonical engine.

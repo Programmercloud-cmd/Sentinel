@@ -18,7 +18,10 @@ def initialize(dsn):
     with connect(dsn) as db:
         setup(db)
         previous = state(db, "baseline_through")
+        instrumentation = state(db, "instrumentation") or {}
         if previous and state(db, "metric_catalog_version") == 1:
+            if instrumentation.get("catalog") != "marketplace":
+                return True
             # Existing baselines already contain source and event-type observations.
             # Enable alerts on those readings without rebuilding their history.
             completeness = CATALOG["data_completeness_ratio"]["access"]["alert_dimensions"]
