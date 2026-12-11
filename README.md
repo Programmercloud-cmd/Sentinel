@@ -94,7 +94,7 @@ python -m unittest discover -s tests -p test_benchmark_plan.py
 python -m unittest discover -s tests -p test_devin_investigation.py
 ```
 
-The existing marketplace regression commands and historical tests still need migration to the generic policy. Do not treat historical benchmark results as verified results for the consolidated engine.
+The old marketplace-specific investigation checks are available from the historical snapshot. Do not treat historical benchmark results as verified results for the consolidated engine.
 
 ## Contributors and history
 

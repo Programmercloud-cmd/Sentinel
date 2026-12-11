@@ -65,8 +65,8 @@ def seed_template(dsn, seed, business):
     # Only the matching hours and the clean hour before the replay are needed.
     with connect(dsn) as db:
         setup(db)
-        if business == "support":
-            set_state(db, "instrumentation", {"catalog": "none", "name": "Support Tickets"})
+        set_state(db, "instrumentation", {"catalog": "none" if business == "support" else "marketplace",
+                                           "name": "Support Tickets" if business == "support" else "Marketplace"})
         for day in (3, 2, 1):
             for hour in range(-1, CASE_HOURS):
                 emit_case(db, START - day * DAY + hour * HOUR, seed, business, {})

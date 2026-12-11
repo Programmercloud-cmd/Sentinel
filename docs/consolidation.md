@@ -13,6 +13,6 @@ The connector cannot create tags or delete branches. Keep these refs until archi
 
 ## Release gate
 
-Before merging this consolidation: run the focused unit tests, exercise both Lab businesses and custom benchmarks, verify provider calls and statistical fallback, migrate or retire old marketplace-specific checks, remove unused legacy implementation code after checking its dependencies, and capture real screenshots of the final UI. The active runtime now selects the generic policy only; dormant legacy modules remain until that migration is verified.
+Before merging this consolidation: run the focused unit tests, exercise both Lab businesses and custom benchmarks, verify provider calls and statistical fallback, and capture real screenshots of the final UI. The active runtime selects the generic policy only. The old marketplace investigation functions, specialized grouping modules and dependent historical regression commands have been removed from the consolidation branch; simulator-side marketplace metrics and experiment readouts remain.
 
 Historical reports and recordings are evidence of the original project, not verification of the new changes.

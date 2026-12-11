@@ -1,7 +1,6 @@
 """The monitor consumes committed observation windows from PostgreSQL."""
 
 import logging
-import os
 from datetime import datetime
 
 from psycopg.types.json import Jsonb
@@ -44,7 +43,7 @@ def initialize(dsn):
             return False
         graph.discover(db)
         instrumentation = state(db, "instrumentation") or {}
-        if instrumentation.get("catalog", "marketplace") == "marketplace":
+        if instrumentation.get("catalog") == "marketplace":
             staged = db.execute("select id from metrics where id = any(%s)", (list(STAGED),)).fetchall()
             for metric in [*INITIAL_METRICS, *(CATALOG[row["id"]] for row in staged)]:
                 curation.curate(db, metric)
@@ -66,7 +65,7 @@ def register(dsn, metric, model=None):
     cadence = metric.get("cadence_minutes")
     if cadence is not None and cadence not in CADENCES:
         raise ValueError("Choose a supported check cadence in minutes.")
-    if definition := CATALOG.get(metric["id"]):
+    if metric["calculation"].get("op") == "catalog" and (definition := CATALOG.get(metric["id"])):
         metric = {**definition, "direction": metric.get("direction", definition["direction"])}
     metric = {**metric, "cadence_minutes": cadence, "infer_cadence": cadence is None}
     monitor.validate_calculation(metric["calculation"])

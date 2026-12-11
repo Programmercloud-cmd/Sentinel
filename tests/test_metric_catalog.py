@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from fastapi.testclient import TestClient
 
 from eye import runtime, simulator
-from eye.db import connect, setup
+from eye.db import connect, setup, set_state
 from eye.metric_catalog import CATALOG, STAGED
 from eye.web import make_app
 
@@ -26,6 +26,7 @@ class MetricCatalogTest(unittest.TestCase):
                 dsn = server.get_uri()
                 with connect(dsn) as db:
                     setup(db)
+                    set_state(db, "instrumentation", {"catalog": "marketplace"})
                     for at in (start, start + simulator.HOUR):
                         simulator.emit(db, at)
                 runtime.initialize(dsn)
