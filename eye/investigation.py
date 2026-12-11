@@ -14,7 +14,7 @@ from eye import devin_investigation, monitor
 from eye.devin import DevinReasoner
 from eye.intervals import CADENCE, HOUR, aligned_history
 from eye.investigation_branches import build_branches
-from eye.model import ask
+from eye.model import ask, supports_investigation
 from eye.metric_policy import check_due, default_cadence
 from eye.observation import observation_tool
 from eye.downstream_impact import ATTEMPT_VOLUME
@@ -267,7 +267,7 @@ def finish_next_report(dsn, model, stop):
         snapshot = context.pop("devin_investigation", None)
         report = job["fallback"]
         try:
-            if snapshot and isinstance(model, DevinReasoner):
+            if snapshot and supports_investigation(model):
                 def record(kind, payload):
                     # Keep every completed read visible while the provider considers it.
                     with db.transaction():
@@ -276,7 +276,7 @@ def finish_next_report(dsn, model, stop):
                 diagnosis, evidence = devin_investigation.run(dsn, model, snapshot, record)
                 context["devin_evidence"] = evidence
                 record("investigation conclusion", {
-                    "title": "Devin’s conclusion" if diagnosis else "Statistical fallback",
+                    "title": "Agent conclusion" if diagnosis else "Statistical fallback",
                     "observed_through": snapshot["cutoff"], **(diagnosis or report),
                 })
                 if diagnosis:
@@ -287,7 +287,7 @@ def finish_next_report(dsn, model, stop):
             log.warning("Investigation provider failed (%s). Using the statistical report.", type(exc).__name__)
         if stop.is_set():
             return False
-        if snapshot and report.get("investigation_method") != "devin_graph":
+        if snapshot and report.get("investigation_method") not in {"devin_graph", "agent_graph"}:
             report = {**report, "deep_investigation": "complete"}
         db.execute("update incidents set report = report || %s where id = %s",
                    (jsonb(report), job["incident_id"]))
@@ -453,7 +453,7 @@ def open_incident(db, tool, start, baseline, anchor, alerts, model, completion=N
     if explanation:
         report["shared_explanation"] = context["shared_explanation"] = explanation
         report["likely_causes"] = [explanation["summary"]]
-    devin_path = not legacy and isinstance(model, DevinReasoner)
+    devin_path = not legacy and supports_investigation(model)
     if model:
         if devin_path:
             def record(kind, payload):

@@ -21,6 +21,33 @@ def ask(model, role, system, prompt):
     return (model(system, prompt) if model else {}), {}
 
 
+class GraphReasoner:
+    """Adapt JSON providers to the bounded investigation contract."""
+    def __init__(self, provider, reason):
+        self.provider = provider
+        self._reason = reason
+
+    def __call__(self, system, prompt):
+        return self._reason(system, prompt)
+
+    def investigate(self, system, schema, context, respond):
+        turns = []
+        instruction = system + "\nReturn only JSON conforming to this schema:\n" + json.dumps(schema)
+        for turn in range(1, 4):
+            answer = self._reason(instruction, {**context, "turn": turn, "previous_turns": turns})
+            if not isinstance(answer, dict) or answer.get("turn") != turn:
+                return {}, {}
+            evidence = respond(answer, turn)
+            if evidence is None:
+                return answer, {"reasoning_provider": self.provider}
+            turns.append({"request": answer, "evidence": evidence})
+        return {}, {}
+
+
+def supports_investigation(model):
+    return callable(getattr(model, "investigate", None))
+
+
 def configured_devin():
     key, org_id = os.getenv("DEVIN_API_KEY"), os.getenv("DEVIN_ORG_ID")
     if key and org_id:
@@ -92,4 +119,4 @@ def configured_model():
             retry_at = time.monotonic() + 60
             return {}
 
-    return reason
+    return GraphReasoner(provider, reason)

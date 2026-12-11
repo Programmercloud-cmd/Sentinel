@@ -122,10 +122,8 @@ def step(dsn, model=None):
         if discover:
             graph.associate(db)
         anomalies = monitor.detect(db, start, dates, observed_at)
-        if os.getenv("EYE_INVESTIGATION") == "generic":
-            investigation.track_generic(db, start, anomalies, model, dates, facts.get(start), observed_at)
-        else:
-            investigation.track(db, start, anomalies, model, history=dates, facts=facts, observed_at=observed_at)
+        # Registered measurements are the single active investigation policy.
+        investigation.track_generic(db, start, anomalies, model, dates, facts.get(start), observed_at)
         set_state(db, "last_window", start.isoformat())
         set_state(db, "last_observed_at", observed_at.isoformat())
         log.info("Observed %s–%s UTC · %d anomalies", start.strftime("%H:%M"), end.strftime("%H:%M"), len(anomalies))

@@ -124,7 +124,7 @@ def drive(dsn, workflow, model, generic, stop, output):
         final = snapshot(dsn, incident)
         write(final)
         report = final["incident"]["report"]
-        assert report.get("investigation_method") == "devin_graph", report.get("reasoning")
+        assert report.get("investigation_method") in {"devin_graph", "agent_graph"}, report.get("reasoning")
         assert before["pending"] and recovery["last_observed_at"] > before["last_observed_at"]
         reads = {f"E{row['id']}" for row in final["evidence"] if row["kind"] == "investigation read"
                  and row["payload"].get("result")}
@@ -141,12 +141,10 @@ def main():
     parser.add_argument("workflow", choices=("marketplace", "support"))
     parser.add_argument("--port", type=int, required=True)
     args = parser.parse_args()
-    generic = os.getenv("EYE_INVESTIGATION") == "generic"
-    if args.workflow == "support" and not generic:
-        parser.error("The support replay requires EYE_INVESTIGATION=generic.")
+    generic = True
     model = configured_model()
     if generic and not hasattr(model, "investigate"):
-        parser.error("Configure EYE_MODEL=devin and the service-user credentials.")
+        parser.error("Configure a reasoning provider (Devin, Codex or a compatible JSON endpoint).")
     logging.basicConfig(level=logging.INFO)
     for name in ("mcp", "httpx", "pgserver"):
         logging.getLogger(name).setLevel(logging.WARNING)

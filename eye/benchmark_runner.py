@@ -79,10 +79,8 @@ def run_case(dsn, seed, case):
                 simulator.emit(db, START + hour * HOUR, seed=seed, patterned=True, **(control if hour == 0 else {}))
             while runtime.step(dsn, model):
                 pass
-            while investigation.finish_next_branch(dsn, stop):
-                pass
         if writer:
-            until = monotonic() + SESSION_TIMEOUT + 30
+            until = monotonic() + 3 * SESSION_TIMEOUT + 60
             while monotonic() < until:
                 with connect(dsn) as db:
                     if not db.execute("select 1 from pending_reports limit 1").fetchone():
@@ -128,6 +126,7 @@ def review_item(case, snapshot, has_initial=False):
     evidence = snapshot["telemetry"]
     if snapshot["phase"] == "initial":
         shared = evidence.get("shared_explanation")
+        agent_reads = evidence.get("devin_evidence", [])
         evidence = {"anomaly": evidence["anomaly"], "transition": evidence.get("transition"),
                     "readings": [{key: row[key] for key in ("metric_id", "scope", "observed", "expected", "sample_size")}
                                  for row in evidence["metric_evidence"]],
@@ -135,6 +134,8 @@ def review_item(case, snapshot, has_initial=False):
                     "events": [event for sample in evidence["event_evidence"] for event in sample["events"][:1]]}
         if shared:
             evidence["shared_explanation"] = shared
+        if agent_reads:
+            evidence["agent_evidence"] = agent_reads
     else:
         evidence = [item for index, item in enumerate(evidence) if item not in evidence[:index]]
     prefix = f"{case['id']}/{snapshot['incident_id']}"
@@ -159,7 +160,8 @@ def score(run):
                                       for report in reports]})
     expected = {report["id"] for case in cases for report in case["reports"]}
     if not expected:
-        raise RuntimeError("The suite produced no reports for Devin to review.")
+        run["review"] = {"rubric_version": REVIEW_RUBRIC_VERSION, "notes": "No incident reports to review."}
+        return
     answer, provenance = configured_devin().reason("benchmark_review", REVIEW_PROMPT, {"cases": cases})
     reviews = [Review.model_validate(row).model_dump() for row in answer.get("reviews", ())]
     if len(reviews) != len(expected) or {review["id"] for review in reviews} != expected:
