@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from fastapi.testclient import TestClient
 
 from eye import runtime, simulator
-from eye.db import connect, setup
+from eye.db import connect, setup, set_state
 from eye.metric_catalog import CATALOG, STAGED
 from eye.web import make_app
 
@@ -26,6 +26,7 @@ class MetricCatalogTest(unittest.TestCase):
                 dsn = server.get_uri()
                 with connect(dsn) as db:
                     setup(db)
+                    set_state(db, "instrumentation", {"catalog": "marketplace"})
                     for at in (start, start + simulator.HOUR):
                         simulator.emit(db, at)
                 runtime.initialize(dsn)
@@ -39,8 +40,16 @@ class MetricCatalogTest(unittest.TestCase):
                     entries = client.get("/api/catalog").raise_for_status().json()
                     self.assertTrue(all(entry["readings_available"] for entry in entries))
                     self.assertTrue(all(entry["access"]["source"] for entry in entries))
-                    self.assertTrue(any(entry["alerts_enabled"] for entry in entries))
-                    self.assertTrue(any(not entry["alerts_enabled"] for entry in entries))
+                    for entry in entries:
+                        self.assertEqual(entry["alerts_enabled"], CATALOG[entry["id"]]["direction"] != "none")
+                    client.post("/api/metrics", params={"use_model": "false"}, json={
+                        "id": "test_observation_only", "name": "Observation only", "definition": "Read-only event count",
+                        "calculation": {"op": "count", "activity": "session_started"},
+                        "direction": "none", "cadence_minutes": 60,
+                    }).raise_for_status()
+                    custom = next(e for e in client.get("/api/catalog").raise_for_status().json()
+                                  if e["id"] == "test_observation_only")
+                    self.assertFalse(custom["alerts_enabled"])
 
                     values = {entry["id"]: entry["latest"]["value"] for entry in entries}
                     self.assertEqual(values["payment_attempts"], sum(values[key] for key in (

@@ -92,6 +92,7 @@ def seed_lab(dsn, seed, cache=None):
                                 [("november-shopping", "November holiday shopping", start, start + DAY, Jsonb(HOLIDAY_SCOPE))
                                  for start in (PREVIOUS_HOLIDAY, HOLIDAY)])
         set_state(db, "seasonal_history", True)
+        set_state(db, "instrumentation", {"catalog": "marketplace", "name": "Marketplace"})
     cache.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=cache) as directory:
         temporary = Path(directory) / "baseline.dump"

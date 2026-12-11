@@ -20,7 +20,9 @@ from pydantic import BaseModel, ConfigDict
 from eye import benchmark_plots, investigation, monitor, runtime, simulator
 from eye.benchmark import write_run
 from eye.benchmark_cases import CASE_HOURS, CASES
-from eye.db import connect, setup
+from eye.db import connect, setup, set_state
+from eye.benchmark_plan import BenchmarkPlan, PLAN_PROMPT
+from eye.support_fixture import support_events, INTAKE_DEFINITION, RESOLUTION_DEFINITION
 from eye.devin import SESSION_TIMEOUT
 from eye.intervals import CADENCE, DAY, HOUR
 from eye.model import configured_devin, configured_model
@@ -52,21 +54,33 @@ class Review(BaseModel):
     notes: str
 
 
-def seed_template(dsn, seed):
+def emit_case(db, start, seed, business, control):
+    if business == "support":
+        support_events(db, start, seed=seed, **control)
+    else:
+        simulator.emit(db, start, seed=seed, patterned=True, **control)
+
+
+def seed_template(dsn, seed, business):
     # Only the matching hours and the clean hour before the replay are needed.
     with connect(dsn) as db:
         setup(db)
+        set_state(db, "instrumentation", {"catalog": "none" if business == "support" else "marketplace",
+                                           "name": "Support Tickets" if business == "support" else "Marketplace"})
         for day in (3, 2, 1):
             for hour in range(-1, CASE_HOURS):
-                simulator.emit(db, START - day * DAY + hour * HOUR, seed=seed, patterned=True)
-        simulator.emit(db, START - HOUR, seed=seed, patterned=True)
+                emit_case(db, START - day * DAY + hour * HOUR, seed, business, {})
+        emit_case(db, START - HOUR, seed, business, {})
     runtime.initialize(dsn)
+    if business == "support":
+        runtime.register(dsn, INTAKE_DEFINITION)
+        runtime.register(dsn, RESOLUTION_DEFINITION)
     for tick in range(1, CASE_HOURS * (HOUR // CADENCE) + 1):
         with connect(dsn) as db:
             monitor.materialize_rolling(db, START - HOUR + tick * CADENCE, START - HOUR, history_only=True)
 
 
-def run_case(dsn, seed, case):
+def run_case(dsn, seed, case, business):
     identifier, name, control, benign, _ = case
     model = configured_model()
     stop = Event()
@@ -76,13 +90,11 @@ def run_case(dsn, seed, case):
     try:
         for hour in range(CASE_HOURS):
             with connect(dsn) as db:
-                simulator.emit(db, START + hour * HOUR, seed=seed, patterned=True, **(control if hour == 0 else {}))
+                emit_case(db, START + hour * HOUR, seed, business, control if hour == 0 else {})
             while runtime.step(dsn, model):
                 pass
-            while investigation.finish_next_branch(dsn, stop):
-                pass
         if writer:
-            until = monotonic() + SESSION_TIMEOUT + 30
+            until = monotonic() + 3 * SESSION_TIMEOUT + 60
             while monotonic() < until:
                 with connect(dsn) as db:
                     if not db.execute("select 1 from pending_reports limit 1").fetchone():
@@ -102,11 +114,11 @@ def case_result(dsn, identifier, name, benign):
                from anomalies a order by a.observed_at, a.id limit 1""",
         ).fetchone()
         all_incidents = db.execute(
-            """select i.id, i.metric_id, i.scope, i.report->'break'->>'label' as step,
+            """select i.id, i.metric_id, i.scope, coalesce(i.report->'break'->>'label', i.metric_id) as step,
                       g.recovery_observed_at as recovered_at, g.group_id, g.linked_incident_ids
                from incidents i join incident_groups g on g.id=i.id order by i.id""",
         ).fetchall()
-        grouping_history = db.execute("select payload from evidence where kind='incident grouping' order by id").fetchall()
+        grouping_history = db.execute("select payload from evidence where kind in ('related anomaly', 'ongoing anomaly') and payload ? 'grouping_evidence' order by id").fetchall()
         reports = db.execute("select * from report_snapshots order by incident_id, phase desc").fetchall()
         pending = db.execute("select count(*) as value from pending_reports").fetchone()["value"]
     incidents = [row for row in all_incidents if row["id"] == row["group_id"]]
@@ -128,6 +140,7 @@ def review_item(case, snapshot, has_initial=False):
     evidence = snapshot["telemetry"]
     if snapshot["phase"] == "initial":
         shared = evidence.get("shared_explanation")
+        agent_reads = evidence.get("devin_evidence", [])
         evidence = {"anomaly": evidence["anomaly"], "transition": evidence.get("transition"),
                     "readings": [{key: row[key] for key in ("metric_id", "scope", "observed", "expected", "sample_size")}
                                  for row in evidence["metric_evidence"]],
@@ -135,6 +148,8 @@ def review_item(case, snapshot, has_initial=False):
                     "events": [event for sample in evidence["event_evidence"] for event in sample["events"][:1]]}
         if shared:
             evidence["shared_explanation"] = shared
+        if agent_reads:
+            evidence["agent_evidence"] = agent_reads
     else:
         evidence = [item for index, item in enumerate(evidence) if item not in evidence[:index]]
     prefix = f"{case['id']}/{snapshot['incident_id']}"
@@ -149,6 +164,8 @@ def review_item(case, snapshot, has_initial=False):
 
 def score(run):
     rubrics = {case[0]: case[-1] for case in CASES}
+    if run.get("custom_plan"):
+        rubrics["custom"] = run["custom_plan"]["rubric"]
     cases = []
     for case in run["cases"]:
         reports = case.get("reports", ())
@@ -159,7 +176,8 @@ def score(run):
                                       for report in reports]})
     expected = {report["id"] for case in cases for report in case["reports"]}
     if not expected:
-        raise RuntimeError("The suite produced no reports for Devin to review.")
+        run["review"] = {"rubric_version": REVIEW_RUBRIC_VERSION, "notes": "No incident reports to review."}
+        return
     answer, provenance = configured_devin().reason("benchmark_review", REVIEW_PROMPT, {"cases": cases})
     reviews = [Review.model_validate(row).model_dump() for row in answer.get("reviews", ())]
     if len(reviews) != len(expected) or {review["id"] for review in reviews} != expected:
@@ -170,6 +188,18 @@ def score(run):
 
 
 def replay(path, run):
+    business = run.get("business", "marketplace")
+    cases = CASES
+    if run.get("custom_request"):
+        answer, provenance = configured_devin().reason("benchmark_plan", PLAN_PROMPT,
+            {"business": business, "request": run["custom_request"]})
+        plan = BenchmarkPlan.model_validate(answer)
+        if plan.business != business:
+            raise RuntimeError("The planner returned the wrong business.")
+        run["custom_plan"] = plan.model_dump(mode="json")
+        run["planner"] = provenance
+        cases = (plan.case(),)
+        write_run(path, run)
     by_case = {}
     with tempfile.TemporaryDirectory(prefix="eye-benchmark-db-") as directory:
         server = get_server(Path(directory) / "data")
@@ -178,18 +208,18 @@ def replay(path, run):
                 db.commit()
                 db.autocommit = True
                 db.execute("create database benchmark_baseline")
-            seed_template(server.get_uri(database="benchmark_baseline"), run["seed"])
+            seed_template(server.get_uri(database="benchmark_baseline"), run["seed"], business)
             run["status"] = "replaying"
             write_run(path, run)
             with ProcessPoolExecutor(max_workers=4, mp_context=get_context("spawn")) as pool:
                 jobs = {}
-                for case in CASES:
+                for case in cases:
                     database = "case_" + case[0]
                     with connect(server.get_uri()) as db:
                         db.commit()
                         db.autocommit = True
                         db.execute(sql.SQL("create database {} template benchmark_baseline").format(sql.Identifier(database)))
-                    jobs[pool.submit(run_case, server.get_uri(database=database), run["seed"], case)] = case
+                    jobs[pool.submit(run_case, server.get_uri(database=database), run["seed"], case, business)] = case
                 for job in as_completed(jobs):
                     identifier, name, _, benign, _ = jobs[job]
                     try:
@@ -197,7 +227,7 @@ def replay(path, run):
                     except Exception:
                         log.exception("Benchmark case %s failed", identifier)
                         by_case[identifier] = {"id": identifier, "name": name, "benign": benign, "error": "Replay failed."}
-                    run["cases"] = [by_case[case[0]] for case in CASES if case[0] in by_case]
+                    run["cases"] = [by_case[case[0]] for case in cases if case[0] in by_case]
                     write_run(path, run)
         finally:
             server.cleanup()

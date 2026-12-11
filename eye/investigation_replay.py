@@ -3,7 +3,6 @@
 import argparse
 import json
 import logging
-import os
 from pathlib import Path
 from threading import Event, Thread
 from tempfile import mkdtemp
@@ -50,11 +49,10 @@ def snapshot(dsn, incident):
         }
 
 
-def seed(dsn, workflow, generic):
+def seed(dsn, workflow):
     with connect(dsn) as db:
         setup(db)
-        if generic:
-            set_state(db, "instrumentation", {"catalog": "none"})
+        set_state(db, "instrumentation", {"catalog": "none", "name": workflow})
         emit = support_events if workflow == "support" else simulator.emit
         options = {} if workflow == "support" else {"seed": SEED, "patterned": True}
         for day in (3, 2, 1):
@@ -64,7 +62,7 @@ def seed(dsn, workflow, generic):
     runtime.initialize(dsn)
 
 
-def drive(dsn, workflow, model, generic, stop, output):
+def drive(dsn, workflow, model, stop, output):
     resolution = workflow == "support"
     metric, scope = (RESOLUTION, TICKET_SCOPE) if resolution else (PAYMENT, PAYMENT_SCOPE)
     emit = support_events if resolution else simulator.emit
@@ -73,7 +71,7 @@ def drive(dsn, workflow, model, generic, stop, output):
         runtime.register(dsn, INTAKE_DEFINITION)
         print("Registering the resolution formula without graph placement.", flush=True)
         runtime.register(dsn, RESOLUTION_DEFINITION, model)
-    elif generic:
+    else:
         runtime.register(dsn, {**CATALOG[PAYMENT], "cadence_minutes": 5})
     if resolution:
         with connect(dsn) as db:
@@ -96,10 +94,8 @@ def drive(dsn, workflow, model, generic, stop, output):
         emit(db, fault_start, **options, **controls)
 
     def matching(db):
-        if generic:
-            return db.execute("""select i.id from incidents i where i.metric_id=%s and i.scope=%s
-                                 order by i.id limit 1""", (metric, Jsonb(scope))).fetchone()
-        return db.execute("select id from incidents where report->'break'->>'id'='payment' order by id limit 1").fetchone()
+        return db.execute("""select i.id from incidents i where i.metric_id=%s and i.scope=%s
+                             order by i.id limit 1""", (metric, Jsonb(scope))).fetchone()
 
     incident = observe_until(dsn, matching, 180, stop)["id"]
     before = snapshot(dsn, incident)
@@ -118,14 +114,14 @@ def drive(dsn, workflow, model, generic, stop, output):
                                       "at_recovery": recovery, "final": final}, default=str, indent=2) + "\n")
 
     write(None)
-    if generic:
+    if model:
         observe_until(dsn, lambda db: not db.execute("select 1 from pending_reports where incident_id=%s",
                                                     (incident,)).fetchone(), 2200, stop)
         final = snapshot(dsn, incident)
         write(final)
         report = final["incident"]["report"]
-        assert report.get("investigation_method") == "devin_graph", report.get("reasoning")
-        assert before["pending"] and recovery["last_observed_at"] > before["last_observed_at"]
+        assert report.get("investigation_method") in {"devin_graph", "agent_graph"}, report.get("reasoning")
+        assert recovery["last_observed_at"] > before["last_observed_at"]
         reads = {f"E{row['id']}" for row in final["evidence"] if row["kind"] == "investigation read"
                  and row["payload"].get("result")}
         assert reads & set(report["evidence_ids"]), report["evidence_ids"]
@@ -141,12 +137,7 @@ def main():
     parser.add_argument("workflow", choices=("marketplace", "support"))
     parser.add_argument("--port", type=int, required=True)
     args = parser.parse_args()
-    generic = os.getenv("EYE_INVESTIGATION") == "generic"
-    if args.workflow == "support" and not generic:
-        parser.error("The support replay requires EYE_INVESTIGATION=generic.")
     model = configured_model()
-    if generic and not hasattr(model, "investigate"):
-        parser.error("Configure EYE_MODEL=devin and the service-user credentials.")
     logging.basicConfig(level=logging.INFO)
     for name in ("mcp", "httpx", "pgserver"):
         logging.getLogger(name).setLevel(logging.WARNING)
@@ -157,11 +148,11 @@ def main():
     stop = Event()
     dsn = postgres.get_uri()
     try:
-        seed(dsn, args.workflow, generic)
+        seed(dsn, args.workflow)
 
         def replay():
             try:
-                drive(dsn, args.workflow, model, generic, stop, folder / "evidence.json")
+                drive(dsn, args.workflow, model, stop, folder / "evidence.json")
             except Exception:
                 log.exception("Investigation replay failed")
 

@@ -9,6 +9,7 @@ import httpx
 
 from eye.metric_policy import CADENCES
 from eye.scenario import ScenarioReply
+from eye.benchmark_plan import BenchmarkPlan
 
 log = logging.getLogger(__name__)
 SESSION_TIMEOUT = 480
@@ -34,6 +35,7 @@ def object_schema(fields):
 
 ROLES = {
     "scenario": ("test lab scenario", ScenarioReply.model_json_schema()),
+    "benchmark_plan": ("benchmark experiment planner", BenchmarkPlan.model_json_schema()),
     "investigation": ("incident investigation", object_schema(REPORT_FIELDS)),
     "benchmark_review": ("benchmark report review", object_schema({
         "reviews": {"type": "array", "items": object_schema({
