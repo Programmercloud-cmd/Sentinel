@@ -101,6 +101,8 @@ function fields(values) {
 function renderMethodology(run) {
   const settings = run.methodology;
   const values = [["Run description", run.description || "—"], ["Commit subject", run.commit_subject || "—"]];
+  values.push(["Business", run.business || "marketplace"], ["Investigation policy", run.investigation_policy || "historical"], ["Custom experiment", run.custom_request || "Standard suite"]);
+  if (run.custom_plan) values.push(["Validated plan", JSON.stringify(run.custom_plan)]);
   if (settings) {
     values.push(
       ["Replay", `Each case starts from the same seeded baseline, with ${settings.effect_hours} hour of case traffic and ${settings.follow_up_hours} hours of normal follow-up.`],
@@ -247,7 +249,7 @@ byId("benchmark-launch").addEventListener("submit", async (event) => {
     const run = await request("/api/benchmarks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ description: byId("benchmark-description").value.trim() }),
+      body: JSON.stringify({ description: byId("benchmark-description").value.trim(), business: byId("benchmark-business").value, premise: byId("benchmark-premise").value.trim() }),
     });
     location.href = `?run=${run.id}#benchmark-results`;
   } catch (error) {
