@@ -4,7 +4,7 @@ from datetime import datetime
 
 from psycopg.types.json import Jsonb
 
-from eye.investigation_branches import search_cohort
+from eye.lab_search import search_cohort
 from eye.simulator import HOUR
 
 

@@ -18,7 +18,7 @@ or submit up to three distinct reads and a null report. Use turn 1 to request ev
 test a plausible explanation. You may request one optional follow-up batch on turn 2. Turn 3 must be a
 report. After requesting reads, wait for Eye to send their results. Use each read's reason to say what
 it can test. Omit time bounds: Eye fixes the anomaly window and observation cutoff. Omit scope to use
-the alert scope, or send {} for marketplace and a JSON object for an explicitly matched cohort.
+the alert scope, or send {} for the whole business and a JSON object for an explicitly matched cohort.
 Tools and their arguments:
 - graph_neighbors: target is an exact node ID. Incoming and outgoing typed edges describe relationships.
 - metric_definition, metric_readings, metric_breakdown: target is a metric ID without the metric: prefix.
@@ -263,6 +263,6 @@ def run(dsn, model, snapshot, record):
     citations = set(diagnosis["evidence_ids"]) | set(diagnosis["alternative"]["evidence_ids"])
     if not citations <= {item["id"] for item in evidence} or (successful_reads and not citations & successful_reads):
         return None, evidence
-    diagnosis.update(provenance, reasoning="model", investigation_method="devin_graph",
+    diagnosis.update(provenance, reasoning="model", investigation_method="devin_graph" if provenance.get("reasoning_provider") == "devin" else "agent_graph",
                      path=sorted(used_nodes), conclusion=diagnosis["summary"])
     return diagnosis, evidence

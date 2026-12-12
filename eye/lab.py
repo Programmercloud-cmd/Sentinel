@@ -331,6 +331,8 @@ class NormalRequest(BaseModel):
 
 class BenchmarkRequest(BaseModel):
     description: str = Field(default="", max_length=240)
+    business: str = Field(default="marketplace", pattern="^(marketplace|support)$")
+    premise: str = Field(default="", max_length=1500)
 
 
 def make_lab_app(eye_port=8000, support_port=8004):
@@ -370,7 +372,7 @@ def make_lab_app(eye_port=8000, support_port=8004):
     @app.post("/api/benchmarks", status_code=202, dependencies=[Depends(local_action)])
     def start_benchmark(request: BenchmarkRequest | None = None):
         try:
-            return {"id": benchmark.start(request.description if request else "")}
+            return {"id": benchmark.start(request.description, request.business, request.premise) if request else benchmark.start()}
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from None
 

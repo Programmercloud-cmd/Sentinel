@@ -71,7 +71,11 @@ def run_context(run):
     return run
 
 
-def start(description=""):
+def start(description="", business="marketplace", premise=""):
+    if business not in {"marketplace", "support"}:
+        raise ValueError("Choose a supported business.")
+    if business == "support" and not premise.strip():
+        raise ValueError("Describe a custom support benchmark scenario.")
     current = checkout()
     if not current["clean"]:
         raise ValueError("Commit your changes and use a clean checkout before starting a benchmark.")
@@ -90,10 +94,12 @@ def start(description=""):
         run = {
             "id": identifier, "sha": sha, "version": SUITE_VERSION, "seed": LAB_SEED, "models": model_settings(),
             "description": description.strip(), "commit_subject": commit_subject(sha),
+            "business": business, "custom_request": premise.strip(),
+            "investigation_policy": "generic",
             "methodology": {"effect_hours": 1, "follow_up_hours": CASE_HOURS - 1, "window_minutes": HOUR // minute,
                             "evaluation_minutes": CADENCE // minute, "grace_minutes": GRACE // minute,
                             "recovery_evaluations": HOUR // CADENCE},
-            "started_at": datetime.now(timezone.utc).isoformat(), "status": "preparing", "case_count": len(CASES),
+            "started_at": datetime.now(timezone.utc).isoformat(), "status": "preparing", "case_count": 1 if premise.strip() else len(CASES),
             "cases": [],
         }
         write_run(path, run)

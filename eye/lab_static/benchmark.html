@@ -24,6 +24,11 @@
     <section class="panel" aria-labelledby="scores">
       <h2 id="scores">Scoreboard</h2>
       <form id="benchmark-launch">
+        <label for="benchmark-business">Business</label>
+        <select id="benchmark-business"><option value="marketplace">Marketplace</option><option value="support">Support Tickets</option></select>
+        <label for="benchmark-premise">Custom experiment (optional for marketplace; required for support)</label>
+        <textarea id="benchmark-premise" maxlength="1500" rows="3" placeholder="e.g. Triple specialist workload while lowering resolution probability."></textarea>
+        <p>Leave empty for the standard marketplace suite. Custom scenarios are planned by Devin and validated before the isolated run.</p>
         <label for="benchmark-description">Run description (optional)</label>
         <div class="inline">
           <input id="benchmark-description" type="text" maxlength="240" placeholder="What changed or what are you testing?">

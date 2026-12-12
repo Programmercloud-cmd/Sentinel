@@ -30,8 +30,9 @@ INTAKE_DEFINITION = {
 }
 
 
-def support_events(db, start, *, volume=1.0, regression=False, staged=False):
-    rng = Random(f"{SEED}:{start.isoformat()}:tickets")
+def support_events(db, start, *, volume=1.0, regression=False, staged=False, seed=SEED,
+                   resolution_probability=None, affected_queue="specialist"):
+    rng = Random(f"{seed}:{start.isoformat()}:tickets")
     objects, events, links, manifest = [], [], [], Counter()
     for i in range(round(volume * (320 + rng.randrange(-9, 10)))):
         ticket = f"ticket:{int(start.timestamp())}:{i}"
@@ -42,7 +43,9 @@ def support_events(db, start, *, volume=1.0, regression=False, staged=False):
         stages = [("received", {})]
         if rng.random() < .92:
             stages.append(("resolution_eligible", {}))
-            rate = REGRESSION_RATE if regression and queue == "specialist" else NORMAL_RATE
+            rate = NORMAL_RATE
+            if regression and (affected_queue is None or queue == affected_queue):
+                rate = REGRESSION_RATE if resolution_probability is None else resolution_probability
             if rng.random() < rate:
                 stages.append(("resolved", {"result": "resolved"}))
             else:

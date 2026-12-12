@@ -18,7 +18,6 @@ from eye.metric_insights import DETECTION_OP, history as metric_history
 from eye.metric_policy import Cadence
 from eye.monitor import interval_readings
 from eye.observation import make_mcp
-from eye.report_assembly import assemble_report
 
 STATIC = Path(__file__).with_name("static")
 
@@ -48,7 +47,6 @@ def make_app(dsn, model=None):
         worker = Thread(target=runtime.watch, args=(dsn, stop, model), daemon=True)
         worker.start()
         Thread(target=investigation.watch_reports, args=(dsn, stop, model), daemon=True).start()
-        Thread(target=investigation.watch_branches, args=(dsn, stop), daemon=True).start()
         try:
             async with mcp.session_manager.run():
                 yield
@@ -97,8 +95,6 @@ def make_app(dsn, model=None):
                                 i.opened_at desc, i.id desc limit 50""", (incident, incident),
                 ).fetchall(),
             }
-            for row in payload["incidents"]:
-                row["report"] = assemble_report(row["report"], row["id"], row["grouping_decisions"])
             return payload
 
     @app.get("/api/events")
@@ -152,18 +148,17 @@ def make_app(dsn, model=None):
     @app.get("/api/catalog")
     def catalog():
         with connect(dsn) as db:
-            instrumented = (state(db, "instrumentation") or {}).get("catalog") == "none"
+            instrumented = (state(db, "instrumentation") or {}).get("catalog") != "marketplace"
             rows = db.execute(
                 """select m.*, m.access->'cadence_minutes' as cadence_minutes,
                           latest.value, latest.details, latest.window_start
                    from metrics m left join lateral (
                        select value, details, window_start from observations o
                        where o.metric_id = m.id and o.scope = '{}' order by window_start desc limit 1
-                   ) latest on true where %s or m.id = any(%s) order by m.id""",
-                (instrumented, list(CATALOG)),
+                   ) latest on true order by m.id""",
             ).fetchall()
         registry = {row["id"]: row for row in rows}
-        definitions = registry if instrumented else CATALOG
+        definitions = registry if instrumented else {**CATALOG, **registry}
         entries = []
         for identifier, definition in definitions.items():
             row = registry.get(identifier)
@@ -194,7 +189,9 @@ def make_app(dsn, model=None):
 
     @app.post("/api/catalog/{metric_id}/register")
     def register_catalog_metric(metric_id: str, policy: MetricCadence | None = None):
-        if metric_id not in CATALOG:
+        with connect(dsn) as db:
+            marketplace = (state(db, "instrumentation") or {}).get("catalog") == "marketplace"
+        if not marketplace or metric_id not in CATALOG:
             raise HTTPException(404, "Unknown catalog metric.")
         return runtime.register(dsn, {**CATALOG[metric_id], **(policy.model_dump() if policy else {})}, model)
 
@@ -218,7 +215,7 @@ def make_app(dsn, model=None):
             filters = json.loads(scope)
             with connect(dsn) as db:
                 registered = db.execute("select * from metrics where id = %s", (metric_id,)).fetchone()
-                definition = CATALOG.get(metric_id) or registered
+                definition = registered or CATALOG.get(metric_id)
                 if not definition:
                     raise HTTPException(404, "Unknown metric.")
                 if not isinstance(filters, dict) or not set(filters).issubset(definition["dimensions"]):

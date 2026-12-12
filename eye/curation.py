@@ -5,7 +5,7 @@ from eye.metric_policy import CADENCES, default_cadence
 from eye.model import ask
 
 
-CURATOR_PROMPT = """You curate metric definitions for a marketplace monitoring graph.
+CURATOR_PROMPT = """You curate metric definitions for an instrumented business monitoring graph.
 Use only the provided metric, observed graph and existing metric definitions.
 Choose a small number of useful target nodes. Return a JSON object like
 {"relationships":[{"target":"node identifier","kind":"measures","reason":"brief evidence"}],"cadence_minutes":60}.

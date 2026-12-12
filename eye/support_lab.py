@@ -40,15 +40,13 @@ def evaluate_support(db, run, checked):
 
 class SupportLab(Lab):
     publisher = "eye.support_lab_simulator"
-    eye_environment = {"EYE_MODEL": "devin", "EYE_INVESTIGATION": "generic"}
+    eye_environment = {}
     evaluate_run = staticmethod(evaluate_support)
 
     def progress(self, phase):
         log.info("Support Tickets Lab · %s", phase)
 
     def configure_eye(self):
-        if not self.devin:
-            raise RuntimeError("Configure DEVIN_API_KEY and DEVIN_ORG_ID to use Support Tickets.")
         with self.lock:
             self.phase = "registration"
         runtime.register(self.dsn, INTAKE_DEFINITION)
