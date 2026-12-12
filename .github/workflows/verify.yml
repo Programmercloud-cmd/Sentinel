@@ -43,7 +43,7 @@ jobs:
           include-hidden-files: true
 
   publish-consolidation:
-    # One-time repository maintenance requested by the owner. Never run on PRs.
+    # Publish verified screenshots only. Historical branches require explicit manual cleanup.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$(git ls-remote --heads origin refs/heads/consolidation/generic-sentinel)" ]]; then
-            echo "Consolidation branch no longer exists; publication is already complete or must be handled manually."
+            echo "Consolidation branch does not exist; publication must be handled manually."
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -85,6 +85,3 @@ jobs:
             git commit -m "docs: publish verified Sentinel application screenshots"
             git push origin HEAD:refs/heads/main
           fi
-      - name: Preserve exact branch tips in archive tags and remove redundant branches
-        if: steps.gate.outputs.publish == 'true'
-        run: python3 -m scripts.archive_branches --apply
