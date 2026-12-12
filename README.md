@@ -18,6 +18,25 @@ Built at the Berlin Robotics & AI Hackathon 2026 for Almedia's Fully Agentic Mon
 
 <p align="center"><img src="docs/images/architecture.svg" alt="Architecture: private simulation controls, observed events, process discovery, monitoring, agent evidence queries and independent review" width="900"></p>
 
+<!-- verified-screenshots:start -->
+## Application screenshots
+
+Actual Chromium captures of seeded PostgreSQL smoke tests. The investigations use a deterministic test provider; independent AI review is not run in CI. ([CI run](https://github.com/Programmercloud-cmd/Sentinel/actions/runs/49023149278))
+
+### Marketplace incident investigation
+
+![Marketplace incident investigation](docs/images/screenshots/marketplace-dashboard.png)
+
+### Support Tickets incident investigation
+
+![Support Tickets incident investigation](docs/images/screenshots/support-dashboard.png)
+
+### Benchmark dashboard showing measured smoke-test results
+
+![Benchmark dashboard showing measured smoke-test results](docs/images/screenshots/benchmark-dashboard.png)
+
+<!-- verified-screenshots:end -->
+
 ## Quick start
 
 Python 3.12 is the original verified runtime. On Linux or macOS with Git installed:
